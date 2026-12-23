@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "serverless-redmine",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-04-01",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "serverless-redmine-db",
+      // 本番デプロイ前に `npx wrangler d1 create serverless-redmine-db` で発行された database_id に差し替えてください
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

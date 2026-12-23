@@ -1,0 +1,22 @@
+{
+  "name": "serverless-redmine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serverless Redmine-compatible REST API backend built with Cloudflare Workers, Hono, and D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute serverless-redmine-db --local --file=./schema.sql",
+    "db:init:remote": "wrangler d1 execute serverless-redmine-db --remote --file=./schema.sql",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.7.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250401.0",
+    "typescript": "^5.8.0",
+    "wrangler": "^4.0.0"
+  }
+}

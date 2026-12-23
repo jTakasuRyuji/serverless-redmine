@@ -1,0 +1,11 @@
+# Dependencies
+node_modules/
+
+# Cloudflare Wrangler / local D1 state
+.wrangler/
+.dev.vars
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
