@@ -2,7 +2,7 @@
 
 既存の Redmine 対応スマートフォンアプリ（RedminePM 等）をそのまま接続できる **Redmine REST API 互換サーバーレスバックエンド** を、複数クラウドで並列実装・比較学習するためのモノレポです。
 
-設計方針・クラウド別のアーキテクチャ対比・コスト試算は [CONCEPT.md](./CONCEPT.md) を参照してください。
+設計方針・クラウド別のアーキテクチャ対比・コスト試算は [concept/README.md](./concept/README.md) を参照してください。
 
 ---
 
@@ -11,8 +11,9 @@
 ```text
 serverless-redmine/
 ├── AGENTS.md                         # AI エージェント・開発者向け運用ルール（CR Issue 起票義務等）
-├── CONCEPT.md                        # マルチクラウド設計対比・コスト試算・ロードマップ
 ├── README.md                         # 本ファイル
+├── concept/                          # 設計コンセプト・マルチクラウド比較・コスト試算・ロードマップ
+│   └── README.md
 ├── scripts/
 │   └── verify-api.sh                 # 全クラウド共通の Redmine API 互換性検証スイート (15項目)
 ├── cloudflare/                       # Cloudflare Workers + Hono + D1 (SQLite) 版
