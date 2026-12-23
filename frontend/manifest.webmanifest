@@ -1,0 +1,19 @@
+{
+  "name": "Serverless Redmine",
+  "short_name": "Redmine PWA",
+  "description": "Multi-cloud Serverless Redmine REST API client (Cloudflare Workers / AWS Lambda)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#e11d48",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

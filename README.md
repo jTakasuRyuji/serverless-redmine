@@ -145,8 +145,7 @@ npm test          # ユニットテスト & DynamoDB Single-Table コマンド�
 npm run dev:local # http://127.0.0.1:8788 で起動
 ```
 
-### 3. 共通互換性テストの実行（全クラウド共通）
-
+# 共通互換性テスト（22 項目）の実行（全クラウド共通）
 ```bash
 # Cloudflare ローカルに対して実行
 BASE_URL=http://127.0.0.1:8787 ./scripts/verify-api.sh
@@ -157,6 +156,17 @@ BASE_URL=http://127.0.0.1:8788 ./scripts/verify-api.sh
 # 本番デプロイ済みエンドポイントに対して実行
 BASE_URL=https://your-endpoint.example.com API_KEY=test-api-key-12345 ./scripts/verify-api.sh
 ```
+
+> 実測結果レポートは [docs/api-coverage-report.md](./docs/api-coverage-report.md) を参照してください（Cloudflare / AWS ともに 22/22 全項目 PASS）。
+
+### 4. PWA フロントエンドの起動（詳細: [frontend/README.md](./frontend/README.md)）
+
+```bash
+# バックエンド（例: AWS ローカル :8788 または Cloudflare ローカル :8787）を起動した状態で:
+python3 -m http.server 8080 --directory frontend
+```
+
+ブラウザで `http://127.0.0.1:8080` を開くと、Cloudflare / AWS バックエンドや認証 3 方式を切り替えながらチケット CRUD を操作できます。
 
 ---
 
@@ -180,8 +190,18 @@ serverless-redmine/
 ├── README.md                         # 本ファイル（技術ショーケース概要・ロードマップ）
 ├── concept/                          # 設計コンセプト・マルチクラウド比較・コスト試算
 │   └── README.md
+├── docs/                             # 検証レポート・技術ドキュメント
+│   └── api-coverage-report.md        # API 網羅性テストレポート（22項目 + 単体テスト）
+├── frontend/                         # ビルド不要の静的 PWA フロントエンド
+│   ├── index.html
+│   ├── app.js
+│   ├── styles.css
+│   ├── manifest.webmanifest
+│   ├── sw.js
+│   ├── icons/icon.svg
+│   └── README.md
 ├── scripts/
-│   └── verify-api.sh                 # 全クラウド共通の Redmine API 互換性検証スイート (15項目)
+│   └── verify-api.sh                 # 全クラウド共通の Redmine API 互換性検証スイート (22項目)
 ├── cloudflare/                       # Cloudflare Workers + Hono + D1 (SQLite) 版
 │   ├── src/index.ts                  # Hono API + D1 クエリ実装
 │   ├── schema.sql                    # SQLite テーブル定義 & 初期シード

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="description" content="Serverless Redmine REST API 互換バックエンド用 PWA クライアント" />
+  <title>Serverless Redmine PWA</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="Serverless Redmine" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">Serverless Redmine</h1>
+          <p class="brand-subtitle">Multi-Cloud REST API Showcase PWA</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="connectionBadge" class="status-pill status-idle" title="接続設定を開く">
+          <span class="status-dot"></span>
+          <span id="connectionLabel">未接続</span>
+        </button>
+        <button type="button" id="installPwaBtn" class="btn btn-ghost hidden">アプリをインストール</button>
+        <button type="button" id="openSettingsBtn" class="btn btn-secondary">接続設定</button>
+        <button type="button" id="openCreateBtn" class="btn btn-primary">+ 新規チケット</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Stats & Endpoint Info -->
+      <section class="stats-grid" aria-label="サマリー">
+        <article class="stat-card">
+          <span class="stat-label">表示中 / 総件数</span>
+          <strong class="stat-value" id="statTotal">-</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">ログインユーザー</span>
+          <strong class="stat-value" id="statUser">-</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">接続先バックエンド</span>
+          <strong class="stat-value stat-mono" id="statEndpoint">-</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">認証方式</span>
+          <strong class="stat-value" id="statAuthMode">-</strong>
+        </article>
+      </section>
+
+      <!-- Filters -->
+      <section class="filter-bar" aria-label="チケット絞り込み">
+        <div class="filter-group">
+          <label for="filterProject">プロジェクト</label>
+          <select id="filterProject">
+            <option value="">すべて</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterStatus">ステータス</label>
+          <select id="filterStatus">
+            <option value="open" selected>未完了 (open)</option>
+            <option value="closed">完了 (closed)</option>
+            <option value="*">すべて (*)</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterTracker">トラッカー</label>
+          <select id="filterTracker">
+            <option value="">すべて</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterPriority">優先度</label>
+          <select id="filterPriority">
+            <option value="">すべて</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterSort">並び順</label>
+          <select id="filterSort">
+            <option value="id:desc">ID 降順 (新しい順)</option>
+            <option value="id:asc">ID 昇順 (古い順)</option>
+            <option value="updated_on:desc">更新日時 降順</option>
+            <option value="priority:desc">優先度 降順</option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button type="button" id="refreshBtn" class="btn btn-secondary">再読込</button>
+        </div>
+      </section>
+
+      <!-- Issue List -->
+      <section class="issues-section" aria-label="チケット一覧">
+        <div id="issuesContainer" class="issues-list">
+          <div class="empty-state">
+            <p>バックエンドへ接続してチケットを取得しています...</p>
+          </div>
+        </div>
+
+        <div class="pagination-bar" id="paginationBar">
+          <button type="button" id="prevPageBtn" class="btn btn-secondary" disabled>← 前へ</button>
+          <span id="pageInfo" class="page-info">0 - 0 / 0</span>
+          <button type="button" id="nextPageBtn" class="btn btn-secondary" disabled>次へ →</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Connection Settings Modal -->
+  <dialog id="settingsDialog" class="modal">
+    <form id="settingsForm" class="modal-card" method="dialog">
+      <div class="modal-header">
+        <h2>バックエンド接続設定</h2>
+        <button type="button" class="btn-icon" data-close-dialog="settingsDialog" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="preset-row">
+          <span class="preset-label">クイックプリセット:</span>
+          <button type="button" class="btn btn-chip" data-preset-url="http://127.0.0.1:8787">Cloudflare Local (:8787)</button>
+          <button type="button" class="btn btn-chip" data-preset-url="http://127.0.0.1:8788">AWS Local (:8788)</button>
+        </div>
+
+        <div class="field">
+          <label for="inputBaseUrl">Redmine API Base URL</label>
+          <input type="url" id="inputBaseUrl" required placeholder="https://your-worker.workers.dev" />
+        </div>
+
+        <div class="field">
+          <label for="inputApiKey">API アクセスキー</label>
+          <input type="text" id="inputApiKey" required placeholder="test-api-key-12345" />
+        </div>
+
+        <div class="field">
+          <label for="inputAuthMode">認証方式（Redmine 互換 3 パターン）</label>
+          <select id="inputAuthMode">
+            <option value="header">1. X-Redmine-API-Key ヘッダ (推奨)</option>
+            <option value="query">2. ?key= クエリパラメータ</option>
+            <option value="basic">3. HTTP Basic 認証 (api_key:unused)</option>
+          </select>
+        </div>
+
+        <div id="connectionTestResult" class="test-result hidden"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="testConnectionBtn" class="btn btn-secondary">接続テスト</button>
+        <button type="submit" class="btn btn-primary">保存して再読込</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Create / Edit Issue Modal -->
+  <dialog id="issueDialog" class="modal">
+    <form id="issueForm" class="modal-card" method="dialog">
+      <div class="modal-header">
+        <h2 id="issueModalTitle">新規チケット作成</h2>
+        <button type="button" class="btn-icon" data-close-dialog="issueDialog" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="issueIdInput" />
+
+        <div class="field-row">
+          <div class="field">
+            <label for="issueProjectInput">プロジェクト</label>
+            <select id="issueProjectInput" required></select>
+          </div>
+          <div class="field">
+            <label for="issueTrackerInput">トラッカー</label>
+            <select id="issueTrackerInput" required></select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="issueStatusInput">ステータス</label>
+            <select id="issueStatusInput" required></select>
+          </div>
+          <div class="field">
+            <label for="issuePriorityInput">優先度</label>
+            <select id="issuePriorityInput" required></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="issueSubjectInput">題名 (Subject)</label>
+          <input type="text" id="issueSubjectInput" required placeholder="チケットのタイトルを入力" />
+        </div>
+
+        <div class="field">
+          <label for="issueDescriptionInput">説明 (Description)</label>
+          <textarea id="issueDescriptionInput" rows="4" placeholder="詳細や再現手順を入力..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="issueDoneRatioInput">進捗率: <strong id="issueDoneRatioValue">0%</strong></label>
+          <input type="range" id="issueDoneRatioInput" min="0" max="100" step="10" value="0" />
+        </div>
+
+        <div id="issueMetaInfo" class="issue-meta hidden"></div>
+      </div>
+
+      <div class="modal-footer modal-footer-split">
+        <button type="button" id="deleteIssueBtn" class="btn btn-danger hidden">削除</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-dialog="issueDialog">キャンセル</button>
+          <button type="submit" id="saveIssueBtn" class="btn btn-primary">保存</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
