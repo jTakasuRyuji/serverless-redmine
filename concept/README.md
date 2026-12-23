@@ -77,8 +77,13 @@
 
 ---
 
-## 5. ロードマップ
+## 5. 詳細開発ロードマップ
 
-- **Phase 1: MVP (v0.1)** — Cloudflare Workers + D1 版 & AWS SAM (Lambda + DynamoDB) 版の並列構築、共通互換テストスイート整備
-- **Phase 2: 実用化 (v0.2)** — `journals`（コメント・変更履歴）、`include=journals,attachments`、フィルタ強化
-- **Phase 3: 運用 & 他クラウド展開 (v1.0)** — R2 / S3 添付ファイル対応、管理 UI、Oracle (OCI) / Azure / Google Cloud 版の追加
+| Phase | バージョン | テーマ | 主な実施項目 | 状態 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase 0** | — | 仕様観測・設計基盤 | スマホアプリ（RedminePM 等）の認証・API 要件定義、リクエスト観測ログ仕込み | ✅ 完了 |
+| **Phase 1** | **v0.1** | MVP マルチクラウド並列実装 | Cloudflare (Workers + D1) / AWS (SAM + Lambda + DynamoDB Single-Table) 並列構築、CloudShell `deploy.sh`、GitHub Actions OIDC、共通検証スイート (`verify-api.sh`)、Change Request Issue 運用 | ✅ 完了 |
+| **Phase 2** | **v0.2** | 実用化（履歴・検索） | `journals` / `journal_details` 実装（コメント・変更履歴）、`include=journals` 対応、`issues.json` フィルタ強化（キーワード・日付・複数値） | 🔜 Next |
+| **Phase 3** | **v1.0** | 運用（添付・管理 UI） | Cloudflare R2 / Amazon S3 による添付ファイル対応（`/uploads.json`, `/attachments/download/:id/:filename`）、静的 PWA 管理 UI | 🔜 Planned |
+| **Phase 4** | **v2.0** | 5 大クラウド完全対比 | `oracle/` (OCI Functions + Autonomous DB)、`azure/` (Azure Functions + Cosmos DB)、`gcp/` (Cloud Run + Firestore) 追加＆実測ベンチマーク比較 | 🔜 Planned |
+
