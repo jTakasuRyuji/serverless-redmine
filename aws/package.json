@@ -1,0 +1,29 @@
+{
+  "name": "serverless-redmine-aws",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serverless Redmine-compatible REST API backend on AWS Lambda + API Gateway HTTP API + DynamoDB (SAM / Hono / TypeScript)",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/handler.ts --bundle --platform=node --target=node22 --format=cjs --sourcemap --minify --outfile=dist/handler.cjs",
+    "test": "tsx --test src/__tests__/*.test.ts",
+    "dev:local": "tsx src/local.ts",
+    "seed": "node scripts/seed.mjs",
+    "sam:build": "sam build",
+    "sam:deploy": "sam deploy",
+    "sam:sync": "sam sync --watch --stack-name serverless-redmine"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.780.0",
+    "@aws-sdk/lib-dynamodb": "^3.780.0",
+    "hono": "^4.7.0"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^1.14.0",
+    "@types/node": "^22.14.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.0"
+  }
+}

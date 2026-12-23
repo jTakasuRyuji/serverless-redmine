@@ -1,0 +1,91 @@
+name: Deploy AWS SAM (OIDC)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'aws/**'
+      - '.github/workflows/deploy-aws.yml'
+  workflow_dispatch:
+    inputs:
+      stack_name:
+        description: 'CloudFormation stack name'
+        required: false
+        default: 'serverless-redmine'
+      aws_region:
+        description: 'AWS region'
+        required: false
+        default: 'ap-northeast-1'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-aws-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      STACK_NAME: ${{ inputs.stack_name || 'serverless-redmine' }}
+      AWS_REGION: ${{ inputs.aws_region || 'ap-northeast-1' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: aws/package-lock.json
+
+      - name: Install dependencies & run checks
+        working-directory: aws
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Setup AWS SAM CLI
+        uses: aws-actions/setup-sam@v2
+
+      - name: Configure AWS credentials via OIDC (Keyless)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build & deploy with SAM
+        working-directory: aws
+        run: |
+          sam build --template-file template.yaml
+          sam deploy \
+            --stack-name "${STACK_NAME}" \
+            --region "${AWS_REGION}" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset
+
+      - name: Seed DynamoDB (idempotent) & smoke-test API
+        env:
+          INITIAL_API_KEY: ${{ secrets.REDMINE_INITIAL_API_KEY || 'test-api-key-12345' }}
+        run: |
+          API_URL=$(aws cloudformation describe-stacks \
+            --stack-name "${STACK_NAME}" \
+            --region "${AWS_REGION}" \
+            --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" \
+            --output text)
+          TABLE_NAME=$(aws cloudformation describe-stacks \
+            --stack-name "${STACK_NAME}" \
+            --region "${AWS_REGION}" \
+            --query "Stacks[0].Outputs[?OutputKey=='TableName'].OutputValue" \
+            --output text)
+
+          node aws/scripts/seed.mjs "${TABLE_NAME}" "${AWS_REGION}"
+          BASE_URL="${API_URL}" API_KEY="${INITIAL_API_KEY}" ./scripts/verify-api.sh

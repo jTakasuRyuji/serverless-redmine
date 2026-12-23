@@ -1,75 +1,67 @@
-# CONCEPT: Serverless Redmine
+# CONCEPT: Serverless Redmine (Multi-Cloud Edition)
 
 ## 1. プロジェクト概要・ゴール
 
-**Serverless Redmine** は、Redmine の REST API 仕様をサーバーレス環境で軽量に再現し、**既存のサードパーティ製スマートフォンアプリ（RedminePM 等）をそのままフロントエンドとして利用できるバックエンド**を構築するプロジェクトです。
+**Serverless Redmine** は、Redmine の REST API 仕様をサーバーレス環境で再現し、**既存のサードパーティ製スマートフォンアプリ（RedminePM 等）をそのままフロントエンドとして利用できる**軽量・超低コストなバックエンドを構築・比較学習するプロジェクトです。
 
 - **運用規模想定:** 月 100 チケット / 1 日 10 リクエスト（月間約 300 リクエスト）
-- **ランニングコスト目標:** Cloudflare 無料枠内で **月額 0 円** を維持
-- **対象外（Out of Scope）:**
-  - Redmine プラグイン互換
-  - Wiki、リポジトリ連携、Gantt チャート等の重厚な Web 管理画面
-  - XML レスポンス（`.xml` は必要時のみ追加）
+- **ランニングコスト目標:** 各クラウドの無料枠を活用し **月額 0 円〜数円** を維持
+- **マルチクラウド学習目的:** 同一の Redmine REST API 仕様と共通検証スイート（`scripts/verify-api.sh`）を軸に、主要クラウドのサーバーレス設計思想・DB モデル・IaC・CI/CD を並列比較する
+- **対象外（Out of Scope）:** Redmine プラグイン互換、Wiki、リポジトリ連携、Gantt チャート、XML レスポンス
 
 ---
 
-## 2. アーキテクチャ & 技術選定
+## 2. マルチクラウド並列アーキテクチャ比較
 
-```text
-[既存スマホアプリ (RedminePM 等)]
-        │  REST API (.json / API Key or Basic Auth)
-        ▼
-[Cloudflare Workers + Hono (TypeScript)]
-        │
-        ├──► [Cloudflare D1 (SQLite)]   … チケット・プロジェクト・マスタ・ユーザー
-        └──► [Cloudflare R2] (Phase 3)  … 添付ファイルストレージ（エグレス無料）
+| クラウド | ディレクトリ | 状態 | Compute | API Gateway / Routing | Database | 連番 ID 戦略 | IaC / デプロイ |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Cloudflare** | `cloudflare/` | ✅ 実装済 (v0.1) | Workers (V8 Isolate) | Workers + Hono | D1 (SQLite) | `AUTOINCREMENT` | `wrangler.jsonc` / Wrangler / GitHub Actions |
+| **AWS** | `aws/` | ✅ 実装済 (v0.1) | Lambda (`nodejs22.x`, `arm64`) | API Gateway HTTP API + Hono | DynamoDB (Single-Table) | Atomic Counter (`ADD seq :inc`) | `template.yaml` (AWS SAM) / CloudShell `deploy.sh` / GitHub Actions OIDC |
+| **Oracle (OCI)** | `oracle/` *(予定)* | 🔜 Planned | OCI Functions | OCI API Gateway | Autonomous DB (Always Free) or NoSQL | Sequence / Identity | Terraform / OCI Resource Manager |
+| **Azure** | `azure/` *(予定)* | 🔜 Planned | Azure Functions (Flex Consumption) | Azure Functions HTTP / APIM | Cosmos DB (Free Tier) or Azure SQL Serverless | Counter / Identity | Bicep / `azd up` / GitHub OIDC |
+| **Google Cloud** | `gcp/` *(予定)* | 🔜 Planned | Cloud Run (scale-to-zero) | Cloud Run HTTPS + Hono | Firestore (Native) | Transaction Counter | Terraform / `gcloud run deploy` / Workload Identity Federation |
 
-[Cloudflare Pages (静的PWA)] (Phase 3) … 初期マスタ・APIキー管理用の軽量UI
-```
+### 設計対比から学べるポイント（Cloudflare D1 vs AWS DynamoDB）
 
-### Cloudflare Workers + Hono
-- コールドスタートが極めて速く、常時起動サーバー（VPS / コンテナ）不要で運用コストをゼロに抑えられる。
-- TypeScript + Hono により、軽量かつ型安全に REST API ルーティング・ミドルウェアを構成できる。
-
-### Cloudflare D1（SQLite）
-- `INTEGER PRIMARY KEY AUTOINCREMENT` による整数連番 ID をそのまま利用できる（Redmine のチケット番号 `#1`, `#2`... と完全互換）。
-- `JOIN` / `WHERE` / `ORDER BY` / `LIMIT OFFSET` による絞り込み・ページネーションが標準 SQL で簡潔に記述でき、Redmine のデータモデルと親和性が高い。
+1. **同一フレームワーク（Hono）の可搬性**
+   - Cloudflare Workers では `export default app`、AWS Lambda では `export const handler = handle(app)`（`hono/aws-lambda`）と、エントリポイント数行の差でほぼ同一の HTTP ルーティング・認証ミドルウェアが動く。
+2. **RDBMS (D1 / SQLite) vs NoSQL (DynamoDB Single-Table)**
+   - **D1 (SQLite):** `JOIN`・`WHERE`・`ORDER BY`・`LIMIT OFFSET`・`COUNT(*)`・`AUTOINCREMENT` が SQL で自然に表現でき、Redmine のリレーショナル構造と非常に相性が良い。
+   - **DynamoDB:** VPC / NAT Gateway 不要で完全スケール・トゥ・ゼロ＆超低コストだが、連番 ID のために **Atomic Counter (`COUNTER#ISSUE`)** が必要になり、API キー検索や一覧取得のために **Single-Table Design + GSI1** を設計する実践力が身につく。
+3. **IaC とデプロイ体験の違い**
+   - Cloudflare は `wrangler.jsonc` の最小設定で数秒デプロイ。
+   - AWS は **AWS SAM (`template.yaml`)** により API Gateway・Lambda・IAM 最小権限・CloudWatch Logs 保持期間・DynamoDB テーブルを完全にコード管理でき、CloudShell からの `deploy.sh`、高速開発の `sam sync --watch`、さらに **GitHub OIDC（静的アクセスキー不要）** のモダン CI/CD まで学べる。
 
 ---
 
-## 3. コスト試算（Cloudflare 無料枠との比較）
+## 3. コスト試算（月 100 チケット / 月間約 300 リクエスト想定）
 
-想定規模：**月 100 チケット作成・更新 / 1 日 10 リクエスト（月間約 300 リクエスト）**
-
-| サービス | Cloudflare 無料枠（Free Plan） | 本プロジェクトの想定利用量 | 想定月額コスト |
+### Cloudflare（Free Plan）
+| サービス | 無料枠 | 想定利用量 | 月額コスト |
 | :--- | :--- | :--- | :--- |
-| **Workers** | 100,000 リクエスト / 日 | 約 10 リクエスト / 日（0.01%） | **0 円** |
-| **D1 (読込)** | 5,000,000 行読込 / 日 | 数百〜数千行 / 日（0.1% 未満） | **0 円** |
-| **D1 (書込)** | 100,000 行書込 / 日 | 数十行 / 日（0.1% 未満） | **0 円** |
-| **D1 (容量)** | 5 GB ストレージ | 数 MB 未満（年間 1,200 チケットでも数 MB） | **0 円** |
-| **R2 (Phase 3)** | 10 GB ストレージ / エグレス無料 | 画像添付中心で数 GB 以内 | **0 円** |
-| **Pages (Phase 3)** | 静的リクエスト無制限 | 個人管理用 UI のみ | **0 円** |
+| Workers | 100,000 req / 日 | 約 10 req / 日 | **0 円** |
+| D1 | 5M 行読込・100K 行書込 / 日、5 GB | 0.1% 未満 | **0 円** |
 
-> 想定利用量は無料枠に対して 1% 未満であり、個人〜小規模チームのチケット管理用途であれば継続的に **月額 0 円** で運用可能です。
+### AWS（東京リージョン `ap-northeast-1`）
+| サービス | 無料枠 / 単価 | 想定利用量 | 月額コスト |
+| :--- | :--- | :--- | :--- |
+| Lambda (`arm64`, 256MB) | 常時無料枠: 100 万 req + 40 万 GB-秒 / 月 | 約 300 req / 月 | **0 円** |
+| API Gateway (HTTP API) | 無料枠 100 万 req/月（12 ヶ月）、以降 $1.00 / 100 万 req | 約 300 req / 月 | **0 円**（無料枠終了後も $0.0003/月） |
+| DynamoDB (On-Demand) | 25 GB ストレージ無料 / オンデマンド従量 | 数千 RRU/WRU / 月 | **0 円**（実質 $0.001 未満） |
+| CloudWatch Logs (14 日保持) | 常時無料枠: 5 GB 取込 / 月 | 数 MB / 月 | **0 円** |
 
 ---
 
-## 4. API 互換仕様（MVP / v0.1）
+## 4. 共通 API 互換仕様（MVP / v0.1）
+
+全クラウド実装で以下の仕様を厳密に揃え、`scripts/verify-api.sh` で同一テストを通過させる。
 
 ### 認証方式（3 パターンすべて受理）
-1. **リクエストヘッダ:** `X-Redmine-API-Key: <api_key>`
-2. **クエリパラメータ:** `?key=<api_key>`
-3. **HTTP Basic 認証:** `Authorization: Basic <base64(api_key:anything)>`（ユーザー名部分を API キーとして評価）
+1. `X-Redmine-API-Key: <api_key>` ヘッダ
+2. `?key=<api_key>` クエリパラメータ
+3. `Authorization: Basic <base64(api_key:anything)>`
 
-### レスポンス規約
-- エンドポイント末尾は `.json`
-- ID フィールドはすべて **整数（Integer）**
-- 日時は ISO 8601（UTC、`Z` 付き: 例 `2026-12-24T00:00:00Z`）
-- ページネーション付き一覧 API は `{ "<resource>": [...], "total_count": N, "offset": N, "limit": N }` 形式
-- バリデーションエラー時は HTTP `422` + `{ "errors": [...] }`、更新・削除成功時は HTTP `204 No Content`
-
-### 実装対象エンドポイント（Phase 1: v0.1）
-
+### 必須エンドポイント（Phase 1: v0.1）
 | メソッド | エンドポイント | 役割 |
 | :--- | :--- | :--- |
 | `GET` | `/users/current.json` | 接続テスト・ログインユーザー確認 |
@@ -77,7 +69,7 @@
 | `GET` | `/trackers.json` | トラッカー一覧 |
 | `GET` | `/issue_statuses.json` | ステータス一覧 |
 | `GET` | `/enumerations/issue_priorities.json` | 優先度一覧 |
-| `GET` | `/issues.json` | チケット一覧（フィルタ・ソート・ページネーション対応） |
+| `GET` | `/issues.json` | チケット一覧（フィルタ・ソート・ページネーション） |
 | `POST` | `/issues.json` | チケット新規作成 |
 | `GET` | `/issues/:id.json` | チケット詳細 |
 | `PUT` | `/issues/:id.json` | チケット更新 |
@@ -85,18 +77,8 @@
 
 ---
 
-## 5. 開発ロードマップ
+## 5. ロードマップ
 
-- **Phase 0: 検証**
-  - 実際に使用するスマホアプリが発行するリクエスト（パス・クエリ・ヘッダ）を Workers ログで確認し、必要な互換仕様を特定する。
-- **Phase 1: MVP (v0.1)** *(本リポジトリ初期構築)*
-  - リポジトリ初期化、`CONCEPT.md` / `README.md` 配置
-  - D1 スキーマ (`schema.sql`) と最小エンドポイント実装 (`src/index.ts`)
-  - ローカル D1 疎通確認および Workers デプロイ基盤の整備
-- **Phase 2: 実用化 (v0.2)**
-  - `journals` / `journal_details` テーブル追加によるコメント・変更履歴記録
-  - `GET /issues/:id.json?include=journals,attachments` の完全対応
-  - フィルタ・検索条件（カスタムクエリ、更新日時範囲、キーワード等）の強化
-- **Phase 3: 運用 (v1.0)**
-  - Cloudflare R2 連携による添付ファイル機能（`POST /uploads.json`, `GET /attachments/download/:id/:filename`）
-  - Cloudflare Pages 上の静的 PWA によるマスタ・ユーザー・API キー管理 UI
+- **Phase 1: MVP (v0.1)** — Cloudflare Workers + D1 版 & AWS SAM (Lambda + DynamoDB) 版の並列構築、共通互換テストスイート整備
+- **Phase 2: 実用化 (v0.2)** — `journals`（コメント・変更履歴）、`include=journals,attachments`、フィルタ強化
+- **Phase 3: 運用 & 他クラウド展開 (v1.0)** — R2 / S3 添付ファイル対応、管理 UI、Oracle (OCI) / Azure / Google Cloud 版の追加

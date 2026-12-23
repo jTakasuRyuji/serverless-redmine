@@ -1,117 +1,78 @@
-# Serverless Redmine
+# Serverless Redmine (Multi-Cloud Comparison Lab)
 
-**Cloudflare Workers + Hono + D1 (SQLite)** で構築された、軽量・月額 0 円運用の Redmine REST API 互換バックエンドです。  
-既存の Redmine 対応スマートフォンアプリ（RedminePM 等）からそのまま接続してチケット管理を行うことを目的としています。
+既存の Redmine 対応スマートフォンアプリ（RedminePM 等）をそのまま接続できる **Redmine REST API 互換サーバーレスバックエンド** を、複数クラウドで並列実装・比較学習するためのモノレポです。
 
-設計方針・コスト試算・ロードマップの詳細は [CONCEPT.md](./CONCEPT.md) を参照してください。
-
----
-
-## 機能一覧（Phase 1: v0.1）
-
-### 認証方式（すべて対応）
-- `X-Redmine-API-Key: <api_key>` ヘッダ
-- `?key=<api_key>` クエリパラメータ
-- `Authorization: Basic <base64(api_key:anything)>`（ユーザー名部分を API キーとして評価）
-
-### エンドポイント
-| メソッド | エンドポイント | 説明 |
-| :--- | :--- | :--- |
-| `GET` | `/users/current.json` | ログインユーザー確認（接続テスト） |
-| `GET` | `/projects.json` | プロジェクト一覧 (`limit`, `offset`) |
-| `GET` | `/trackers.json` | トラッカー一覧 |
-| `GET` | `/issue_statuses.json` | ステータス一覧 |
-| `GET` | `/enumerations/issue_priorities.json` | 優先度一覧 |
-| `GET` | `/issues.json` | チケット一覧 (`project_id`, `tracker_id`, `status_id`, `priority_id`, `assigned_to_id`, `author_id`, `sort`, `limit`, `offset`) |
-| `POST` | `/issues.json` | チケット新規作成 |
-| `GET` | `/issues/:id.json` | チケット詳細 |
-| `PUT` | `/issues/:id.json` | チケット更新 |
-| `DELETE` | `/issues/:id.json` | チケット削除 |
+設計方針・クラウド別のアーキテクチャ対比・コスト試算は [CONCEPT.md](./CONCEPT.md) を参照してください。
 
 ---
 
-## セットアップ（ローカル開発）
+## リポジトリ構成
 
-### 1. 依存パッケージのインストール
+```text
+serverless-redmine/
+├── CONCEPT.md                        # マルチクラウド設計対比・コスト試算・ロードマップ
+├── README.md                         # 本ファイル
+├── scripts/
+│   └── verify-api.sh                 # 全クラウド共通の Redmine API 互換性検証スイート (15項目)
+├── cloudflare/                       # Cloudflare Workers + Hono + D1 (SQLite) 版
+│   ├── src/index.ts
+│   ├── schema.sql
+│   ├── wrangler.jsonc
+│   └── README.md
+├── aws/                              # AWS Lambda (arm64) + HTTP API + DynamoDB + SAM (IaC) 版
+│   ├── template.yaml                 # AWS SAM IaC テンプレート
+│   ├── samconfig.toml                # SAM デプロイ設定
+│   ├── deploy.sh                     # AWS CloudShell ワンコマンドデプロイ
+│   ├── oidc-github-role.yaml         # GitHub Actions 鍵レス OIDC 用 IAM Role
+│   ├── scripts/seed.mjs              # DynamoDB 初期マスタ冪等シード
+│   ├── src/                          # Hono API + DynamoDB Single-Table Repository
+│   └── README.md
+└── .github/workflows/
+    ├── deploy-cloudflare.yml         # Cloudflare 自動デプロイ (cloudflare/** 変更時)
+    └── deploy-aws.yml                # AWS SAM + OIDC 鍵レス自動デプロイ (aws/** 変更時)
+```
+
+> 将来的に `oracle/`（OCI）、`azure/`（Azure Functions）、`gcp/`（Cloud Run）を同列ディレクトリとして追加し、すべて同じ `scripts/verify-api.sh` で互換性を検証できる構造になっています。
+
+---
+
+## クイックスタート
+
+### 1. Cloudflare Workers + D1 版（詳細: [cloudflare/README.md](./cloudflare/README.md)）
 
 ```bash
+cd cloudflare
 npm install
-```
-
-### 2. ローカル D1 にスキーマと初期データを適用
-
-```bash
 npm run db:init:local
-```
-
-### 3. ローカル開発サーバーの起動
-
-```bash
 npm run dev
 ```
 
-デフォルトで `http://localhost:8787` で起動します。
+### 2. AWS SAM (Lambda + DynamoDB) 版（詳細: [aws/README.md](./aws/README.md)）
 
----
-
-## 動作確認（curl 例）
-
-初期データには以下のテスト用 API キーが登録されています。
-
-- API Key: `test-api-key-12345`
-
+#### AWS CloudShell からワンコマンドデプロイ
 ```bash
-# 1. ヘッダ認証でログインユーザー取得
-curl -H "X-Redmine-API-Key: test-api-key-12345" \
-  http://localhost:8787/users/current.json
-
-# 2. クエリパラメータ認証でチケット一覧取得
-curl "http://localhost:8787/issues.json?key=test-api-key-12345"
-
-# 3. Basic認証でプロジェクト一覧取得
-curl -u "test-api-key-12345:unused" \
-  http://localhost:8787/projects.json
-
-# 4. チケット新規作成
-curl -X POST http://localhost:8787/issues.json \
-  -H "X-Redmine-API-Key: test-api-key-12345" \
-  -H "Content-Type: application/json" \
-  -d '{"issue":{"project_id":1,"subject":"テストチケット","description":"API経由で作成"}}'
+git clone https://github.com/jTakasuRyuji/serverless-redmine.git
+cd serverless-redmine/aws
+./deploy.sh
 ```
 
----
+#### ローカル動作確認（AWS アカウント不要）
+```bash
+cd aws
+npm install
+npm test
+npm run dev:local
+```
 
-## Cloudflare 本番デプロイ手順
+### 3. 共通互換性テストの実行（Cloudflare / AWS 共通）
 
-1. Cloudflare にログインします。
-   ```bash
-   npx wrangler login
-   ```
-2. 本番用 D1 データベースを作成し、出力された `database_id` を `wrangler.jsonc` に設定します。
-   ```bash
-   npx wrangler d1 create serverless-redmine-db
-   ```
-3. 本番 D1 にスキーマを適用します（運用時はテスト用 API キーを必ず強力な値に変更してください）。
-   ```bash
-   npm run db:init:remote
-   ```
-4. Workers にデプロイします。
-   ```bash
-   npm run deploy
-   ```
+```bash
+# Cloudflare ローカルに対して実行
+BASE_URL=http://127.0.0.1:8787 ./scripts/verify-api.sh
 
----
+# AWS ローカルに対して実行
+BASE_URL=http://127.0.0.1:8788 ./scripts/verify-api.sh
 
-## ファイル構成
-
-```text
-.
-├── CONCEPT.md       # 設計方針・コスト試算・ロードマップ
-├── README.md        # セットアップ・利用ガイド
-├── package.json     # 依存関係・npm スクリプト
-├── schema.sql       # D1 (SQLite) スキーマおよび初期データ
-├── src/
-│   └── index.ts     # Hono API 実装
-├── tsconfig.json    # TypeScript 設定
-└── wrangler.jsonc   # Cloudflare Workers / D1 設定
+# 本番デプロイ済みエンドポイントに対して実行
+BASE_URL=https://xxxx.execute-api.ap-northeast-1.amazonaws.com API_KEY=test-api-key-12345 ./scripts/verify-api.sh
 ```

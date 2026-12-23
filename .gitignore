@@ -1,9 +1,13 @@
 # Dependencies
 node_modules/
 
-# Cloudflare Wrangler / local D1 state
+# Build & local runtime artifacts
+dist/
 .wrangler/
+.aws-sam/
 .dev.vars
+.env
+.env.*
 
 # Logs & OS files
 *.log
