@@ -1,0 +1,55 @@
+name: Change Request
+description: 機能追加・構成変更・IaC 変更・仕様変更の変更理由と受け入れ条件を記録します
+title: "[CR] "
+labels: ["change-request"]
+body:
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 対象クラウド / 範囲（Scope）
+      options:
+        - label: 全クラウド共通（API仕様 / 共通テスト / ドキュメント / CI）
+        - label: Cloudflare (`cloudflare/`)
+        - label: AWS (`aws/`)
+        - label: Oracle Cloud (`oracle/`)
+        - label: Azure (`azure/`)
+        - label: Google Cloud (`gcp/`)
+
+  - type: textarea
+    id: why
+    attributes:
+      label: 変更理由・背景（Why）
+      description: なぜこの変更が必要か、どのような課題・学習目的・制約から発生したかを記録してください。
+      placeholder: 例）他クラウドとの比較学習のため、AWS SAM による IaC 構成を並列保持したい。
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 変更内容（What）
+      description: 実施する変更の具体的な内容を箇条書きで記述してください。
+      placeholder: |
+        - ...
+        - ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 受け入れ条件・検証方法（Acceptance Criteria）
+      description: 完了とみなす条件（テスト・`scripts/verify-api.sh`・デプロイ確認等）を記述してください。
+      placeholder: |
+        - [ ] `scripts/verify-api.sh` 全項目通過
+        - [ ] `npm run typecheck` エラーなし
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: トレードオフ・補足メモ（Notes）
+      description: 検討した代替案やコスト影響、注意点などがあれば記載してください。
+    validations:
+      required: false

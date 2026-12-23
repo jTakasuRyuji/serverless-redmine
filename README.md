@@ -10,6 +10,7 @@
 
 ```text
 serverless-redmine/
+├── AGENTS.md                         # AI エージェント・開発者向け運用ルール（CR Issue 起票義務等）
 ├── CONCEPT.md                        # マルチクラウド設計対比・コスト試算・ロードマップ
 ├── README.md                         # 本ファイル
 ├── scripts/
@@ -27,12 +28,25 @@ serverless-redmine/
 │   ├── scripts/seed.mjs              # DynamoDB 初期マスタ冪等シード
 │   ├── src/                          # Hono API + DynamoDB Single-Table Repository
 │   └── README.md
-└── .github/workflows/
-    ├── deploy-cloudflare.yml         # Cloudflare 自動デプロイ (cloudflare/** 変更時)
-    └── deploy-aws.yml                # AWS SAM + OIDC 鍵レス自動デプロイ (aws/** 変更時)
+└── .github/
+    ├── ISSUE_TEMPLATE/               # Change Request 用 GitHub Issue Form
+    ├── PULL_REQUEST_TEMPLATE.md      # Issue 紐付けチェック付き PR テンプレート
+    └── workflows/
+        ├── deploy-cloudflare.yml     # Cloudflare 自動デプロイ (cloudflare/** 変更時)
+        └── deploy-aws.yml            # AWS SAM + OIDC 鍵レス自動デプロイ (aws/** 変更時)
 ```
 
 > 将来的に `oracle/`（OCI）、`azure/`（Azure Functions）、`gcp/`（Cloud Run）を同列ディレクトリとして追加し、すべて同じ `scripts/verify-api.sh` で互換性を検証できる構造になっています。
+
+---
+
+## 変更管理（Change Request 運用）
+
+本リポジトリでは変更理由（Why）の追跡性を高めるため、**すべての機能追加・仕様変更・構成変更を GitHub Issues（`change-request` ラベル）として記録**します。
+
+1. GitHub の **Change Request** テンプレート（`.github/ISSUE_TEMPLATE/change_request.yml`）で Issue を起票し、**変更理由・対象クラウド・変更内容・受け入れ条件**を記載する。
+2. コミットメッセージまたは PR 本文に `Closes #<issue_number>`（または `Refs #<issue_number>`）を記載して変更履歴と紐づける。
+3. 詳細なエージェント向け運用ルールは [AGENTS.md](./AGENTS.md) を参照してください。
 
 ---
 
